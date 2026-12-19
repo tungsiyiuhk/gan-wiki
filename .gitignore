@@ -3,5 +3,5 @@ node_modules/
 .DS_Store
 Thumbs.db
 __pycache__/
-dumps/
+dumps/pages-articles.xml
 _check.js

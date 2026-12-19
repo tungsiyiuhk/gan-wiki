@@ -63,39 +63,39 @@ gan-wiki/
 │   ├── pages.json           # 9,838 個 ns0 頁面最新 wikitext（約 7.7 MB）
 │   ├── corpus.jsonl         # 每行一頁：wikitext＋去標記純文字（約 8.3 MB）
 │   └── history_stats.json   # 修訂彙總、年度趨勢、Top 200 編輯者、頁面 metadata（1.67 MB）
-└── dumps/                   # 原始官方 dump（未入 git；見 .gitignore）
-    ├── ganwiki-20261201-pages-articles.xml.bz2   # 4,947,227 B
-    ├── ganwiki-20261201-pages-articles.xml       # 解壓後 46,646,231 B
-    ├── ganwiki-20261201-stub-meta-history.xml.gz # 32,425,517 B（所有修訂 metadata）
-    └── md5sums.txt
+└── dumps/                   # 原始官方 dump（壓縮檔已入 git；解壓 XML 見 .gitignore）
+    ├── ganwiki-20261201-pages-articles.xml.bz2   # 4,947,227 B（已入 git）
+    ├── ganwiki-20261201-pages-articles.xml       # 解壓後 46,646,231 B（未入 git，可由 .bz2 還原）
+    ├── ganwiki-20261201-stub-meta-history.xml.gz # 32,425,517 B（已入 git；所有修訂 metadata）
+    └── md5sums.txt                               # 官方完整 checksum 清單（已入 git）
 ```
 
 ### 原始語料保留情況
-- **已入 repo**：ns0 全部 9,838 頁完整 wikitext（`data/pages.json`）、wikitext＋純文字（`data/corpus.jsonl`）、每頁修訂統計同 Top 200 編輯者（`data/history_stats.json`）。
-- **保留喺本機 `dumps/`、唔入 repo**：官方 `pages-articles.xml.bz2`、`stub-meta-history.xml.gz` 同解壓後 XML；完整逐條修訂 metadata（396,764 條全站修訂）可以從 `stub-meta-history.xml.gz` 重新解析。體積合計約 84 MB（壓縮檔約 37 MB）。
+- **已入 repo**：ns0 全部 9,838 頁完整 wikitext（`data/pages.json`）、wikitext＋純文字（`data/corpus.jsonl`）、每頁修訂統計同 Top 200 編輯者（`data/history_stats.json`）；官方 dump 壓縮檔 `dumps/ganwiki-20261201-pages-articles.xml.bz2`（4.9 MB）、`dumps/ganwiki-20261201-stub-meta-history.xml.gz`（32 MB）同 `dumps/md5sums.txt`。
+- **唔入 repo（本機）**：解壓後嘅 `dumps/pages-articles.xml`（46 MB，可由 `.bz2` 用 `bunzip2` 還原）。完整逐條修訂 metadata（396,764 條全站修訂）可以從 `stub-meta-history.xml.gz` 重新解析。
 - **冇下載**：官方 full history dump（`pages-meta-history.xml.bz2` 在抓取時 404）、舊版本全文、其他年份版本。今次報告嘅修訂分析只用到 metadata（時間／用戶／摘要／大小），冇舊版正文。
 
 ## 重新執行
 要求：**Node.js 24+**（內建 `fetch`／`zlib`，零 npm 依賴）；需要 `bunzip2`（Android 內置，Linux／macOS 一般都有；Windows 可用 7-Zip 解壓）。腳本預期由 repo 根目錄執行，或直接 `node scripts/xxx.js`。
 
 ```bash
-# 1) 下載官方 dump（已保留喺 dumps/，如要重抓）
+# 1) 解壓最新版頁面 dump（dumps/ 已含壓縮檔；stub-meta-history 由 Node 直接 gunzip 串流解析）
+bunzip2 -c dumps/ganwiki-20261201-pages-articles.xml.bz2 > dumps/pages-articles.xml
+
+# 2) 解析 → data/pages.json、data/corpus.jsonl、data/history_stats.json
+node scripts/parse_dumps.js
+
+# 3) 產生報告同指南
+node scripts/build_report.js   # → docs/report.html、docs/index.html
+node scripts/build_guide.js    # → docs/guide.html
+```
+
+如要重新下載官方 dump（`dumps/` 已有今次快照壓縮檔，一般唔使再下載）：
+```bash
 curl -L -o dumps/ganwiki-20261201-pages-articles.xml.bz2 \
   https://dumps.wikimedia.org/ganwiki/20261201/ganwiki-20261201-pages-articles.xml.bz2
 curl -L -o dumps/ganwiki-20261201-stub-meta-history.xml.gz \
   https://dumps.wikimedia.org/ganwiki/20261201/ganwiki-20261201-stub-meta-history.xml.gz
-
-# 2) 解壓最新版頁面 dump（stub-meta-history 由 Node 直接 gunzip 串流解析）
-bunzip2 -c dumps/ganwiki-20261201-pages-articles.xml.bz2 > dumps/ganwiki-20261201-pages-articles.xml
-# parse_dumps.js 目前讀 dumps/pages-articles.xml，先複製或改名：
-cp dumps/ganwiki-20261201-pages-articles.xml dumps/pages-articles.xml
-
-# 3) 解析 → data/pages.json、data/corpus.jsonl、data/history_stats.json
-node scripts/parse_dumps.js
-
-# 4) 產生報告同指南
-node scripts/build_report.js   # → docs/report.html、docs/index.html
-node scripts/build_guide.js    # → docs/guide.html
 ```
 
 > 小整理：`parse_dumps.js` 頭部路徑寫死讀 `dumps/pages-articles.xml` 同 `dumps/ganwiki-20261201-stub-meta-history.xml.gz`，係今次快照專用；如果你重新下載嘅 dump 日期唔同，記得改返檔名。報告同指南嘅衍生統計（例如主題分類、詞頻）係由 `build_report.js`／`build_guide.js` 即時由 `data/` 計算。
